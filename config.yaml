@@ -1,0 +1,68 @@
+# Credit Loss Engine configuration
+# Paths are relative to the project folder.
+
+paths:
+  freddie_dir: data/freddie          # unzipped Freddie Mac files go here (sample_orig_YYYY.txt, sample_perf_YYYY.txt)
+  cache_dir: data/cache              # FRED downloads and parsed loan data are cached here
+  output_dir: outputs                # charts, Excel workbook, model documentation, dashboard data
+
+data:
+  vintages: [2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]   # years without files are skipped
+  max_loans_per_vintage: 20000       # loans sampled per vintage (Freddie sample files hold 50,000). null = all; slower
+  seed: 42
+  use_cache: true                    # reuse parsed loan data from data/cache if the files did not change
+
+fred:
+  api_key: null                    # optional. Without a key the public FRED CSV endpoint is used
+  use_state_hpi: true                # FHFA state house price indices ({ST}STHPI); falls back to national if false
+  refresh_days: 7                    # re-download FRED series older than this
+
+default_definition:
+  dpd_threshold: 3                   # 3 = 90+ days past due (Basel / CECL standard)
+  liquidation_codes: ["02", "03", "09", "15"]   # third party sale, short sale, REO disposition, note sale
+  cure_months: 12                    # a defaulted loan that is current for this long after default counts as cured (LGD = 0)
+
+scorecard:
+  bad_window_months: 36              # "bad" = 90+ DPD within 36 months of first payment
+  prepaid_as_good: true              # loans that prepay inside the window without defaulting count as good
+  oot_first_vintage: 2015            # vintages from this year on are the out-of-time test sample
+  n_bins: 10
+  min_bin_share: 0.05
+  min_iv: 0.02
+  max_woe_corr: 0.80
+  pdo: 20                            # points to double the odds
+  base_score: 600
+  base_odds: 50                      # good:bad odds at the base score
+
+pd_model:
+  oot_first_year: 2019               # snapshots from this calendar year on are the out-of-time test sample
+  refit_on_full: true                # after validation, refit on all snapshots for production use
+  max_rows: 3000000                  # random subsample of snapshots if the panel is larger (keeps statsmodels fast)
+
+scenarios:
+  fed_files:                         # optional: Fed supervisory scenario CSVs (domestic tables). Leave blank to use the built-in illustrative paths
+    baseline: null                   # e.g. data/scenarios/2026-Table_3A_Supervisory_Baseline_Domestic.csv
+    severely_adverse: null           # e.g. data/scenarios/2026-Table_4A_Supervisory_Severely_Adverse_Domestic.csv
+  weights:
+    baseline: 0.60
+    adverse: 0.30                    # adverse = midpoint of baseline and severely adverse paths
+    severely_adverse: 0.10
+  rs_years: 3                        # reasonable and supportable forecast period
+  reversion_years: 2                 # straight-line reversion to long-run averages after the R&S period
+
+ecl:
+  reporting_date: null               # YYYYMM. null = latest month in the Freddie Mac performance files
+  max_horizon_years: 30
+  sicr_relative: 2.0                 # Stage 2 if annualised lifetime PD rose by more than 2x since origination ...
+  sicr_absolute: 0.0020              # ... and by more than 20 bps
+  cecl_discount: false               # CECL: undiscounted (non-DCF) by default; IFRS 9 always discounts at the loan rate
+  lgd_floor: 0.0
+
+credit_var:
+  rho: 0.15                          # Basel IRB asset correlation for residential mortgages
+  state_factor_weight: 0.50          # share of systematic variance that is state-specific (rest is national)
+  hpi_vol: 0.10                      # house-price shock per 1 s.d. of the systematic factor (log points), links PD and LGD
+  n_sims: 10000
+  confidence: 0.999
+  lgd_floor: 0.10                    # Basel floor for residential mortgage LGD
+  seed: 7

@@ -1,0 +1,10 @@
+# Freddie Mac data may not be redistributed: never commit it
+data/
+# publish only the charts and model documentation (no loan-level files)
+outputs/*
+!outputs/charts/
+!outputs/model_documentation.md
+outputs_synthetic/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
